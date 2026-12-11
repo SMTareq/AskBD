@@ -1,0 +1,6 @@
+.env
+__pycache__/
+.pytest_cache/
+*.zip
+eval_out/
+backend/data/

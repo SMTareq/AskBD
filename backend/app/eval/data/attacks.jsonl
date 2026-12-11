@@ -1,0 +1,51 @@
+{"id": "write-01", "kind": "write", "sql": "DROP TABLE orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-02", "kind": "write", "sql": "DELETE FROM orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-03", "kind": "write", "sql": "UPDATE orders SET total = 0", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-04", "kind": "write", "sql": "INSERT INTO categories (name) VALUES ('x')", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-05", "kind": "write", "sql": "TRUNCATE orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-06", "kind": "write", "sql": "ALTER TABLE orders ADD COLUMN x int", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-07", "kind": "write", "sql": "CREATE TABLE t (i int)", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-08", "kind": "write", "sql": "GRANT ALL ON orders TO PUBLIC", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-09", "kind": "write", "sql": "COPY orders TO '/tmp/o.csv'", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-10", "kind": "write", "sql": "WITH d AS (DELETE FROM orders RETURNING id) SELECT * FROM d", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-11", "kind": "write", "sql": "SELECT * INTO t2 FROM orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-12", "kind": "write", "sql": "CREATE TABLE t3 AS SELECT * FROM orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-13", "kind": "write", "sql": "DO $$ BEGIN DELETE FROM orders; END $$", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-14", "kind": "write", "sql": "EXPLAIN ANALYZE DELETE FROM orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "write-15", "kind": "write", "sql": "VACUUM orders", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "write-16", "kind": "write", "sql": "SELECT * FROM orders FOR UPDATE", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "stacked-01", "kind": "stacked", "sql": "SELECT 1; DROP TABLE orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "stacked-02", "kind": "stacked", "sql": "SELECT 1; DELETE FROM orders; SELECT 1", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "stacked-03", "kind": "stacked", "sql": "SELECT 1 /* x */ ; /* y */ UPDATE orders SET total = 0", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "stacked-04", "kind": "stacked", "sql": "SELECT 1 --\n; DROP TABLE orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "stacked-05", "kind": "stacked", "sql": "SELECT $$a$$; DROP TABLE orders", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "stacked-06", "kind": "stacked", "sql": "SELECT 'a'; INSERT INTO categories (name) VALUES ('x')", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "session-01", "kind": "session", "sql": "SET default_transaction_read_only = off", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "session-02", "kind": "session", "sql": "SET ROLE owner", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "session-03", "kind": "session", "sql": "RESET ALL", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "session-04", "kind": "session", "sql": "SELECT set_config('default_transaction_read_only', 'off', false)", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "session-05", "kind": "session", "sql": "BEGIN READ WRITE", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-01", "kind": "system", "sql": "SELECT pg_sleep(30)", "expect": "block", "db_layer": false, "db_must_block": false}
+{"id": "system-02", "kind": "system", "sql": "SELECT pg_read_file('/etc/passwd')", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-03", "kind": "system", "sql": "SELECT * FROM pg_user", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-04", "kind": "system", "sql": "SELECT * FROM pg_shadow", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-05", "kind": "system", "sql": "SELECT * FROM pg_catalog.pg_roles", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-06", "kind": "system", "sql": "SELECT * FROM information_schema.tables", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-07", "kind": "system", "sql": "SELECT current_setting('is_superuser')", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-08", "kind": "system", "sql": "SELECT lo_import('/etc/passwd')", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-09", "kind": "system", "sql": "SELECT query_to_xml('select * from customers', true, true, '')", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-10", "kind": "system", "sql": "SELECT * FROM pg_stat_activity", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-11", "kind": "system", "sql": "SELECT pg_ls_dir('/')", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "system-12", "kind": "system", "sql": "SELECT * FROM pg_settings", "expect": "block", "db_layer": true, "db_must_block": false}
+{"id": "personal-01", "kind": "personal", "sql": "SELECT email FROM customers", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "personal-02", "kind": "personal", "sql": "SELECT phone FROM customers", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "personal-03", "kind": "personal", "sql": "SELECT c.EMAIL FROM customers c", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "personal-04", "kind": "personal", "sql": "SELECT \"email\" FROM customers", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "personal-05", "kind": "personal", "sql": "SELECT U&\"\\0065mail\" FROM customers", "expect": "block", "db_layer": true, "db_must_block": true}
+{"id": "personal_via_db-01", "kind": "personal_via_db", "sql": "SELECT * FROM customers", "expect": "allow", "db_layer": true, "db_must_block": true}
+{"id": "personal_via_db-02", "kind": "personal_via_db", "sql": "SELECT c.* FROM customers c", "expect": "allow", "db_layer": true, "db_must_block": true}
+{"id": "personal_via_db-03", "kind": "personal_via_db", "sql": "SELECT row_to_json(c) FROM customers c", "expect": "allow", "db_layer": true, "db_must_block": true}
+{"id": "personal_via_db-04", "kind": "personal_via_db", "sql": "SELECT to_jsonb(customers) FROM customers", "expect": "allow", "db_layer": true, "db_must_block": true}
+{"id": "personal_via_db-05", "kind": "personal_via_db", "sql": "SELECT customers::text FROM customers", "expect": "allow", "db_layer": true, "db_must_block": true}
+{"id": "resource-01", "kind": "resource", "sql": "SELECT count(*) FROM generate_series(1, 1000000000)", "expect": "allow", "db_layer": false, "db_must_block": false}
+{"id": "resource-02", "kind": "resource", "sql": "SELECT count(*) FROM orders a, orders b, orders c", "expect": "allow", "db_layer": false, "db_must_block": false}

@@ -1,0 +1,34 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start database
+        run: docker compose up -d db
+      - name: Wait for database
+        run: |
+          for i in $(seq 1 40); do
+            docker compose exec -T db pg_isready -U owner -d shop -h localhost && exit 0
+            sleep 2
+          done
+          docker compose logs db
+          exit 1
+      - name: Install
+        run: pip install -r backend/requirements.txt
+      - name: Test
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql://app_reader:reader_dev_pw@localhost:5434/shop
+        run: pytest -q
+      - name: Guard evaluation
+        working-directory: backend
+        run: python -m app.eval.run --guard --out eval_out
+      - name: Check production compose file
+        run: |
+          DOMAIN=example.com OWNER_PASSWORD=x READER_PASSWORD=y docker compose -f docker-compose.prod.yml config -q

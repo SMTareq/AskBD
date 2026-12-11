@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD:-owner_dev_pw}
+      READER_PASSWORD: ${READER_PASSWORD:-reader_dev_pw}
+    ports:
+      - "5434:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d shop -h localhost"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      # The backend only ever gets the read-only role. It never sees the owner password.
+      DATABASE_URL: postgresql://app_reader:${READER_PASSWORD:-reader_dev_pw}@db:5432/shop
+      AUDIT_DB_PATH: /data/audit.sqlite
+      LLM_PROVIDERS: ${LLM_PROVIDERS:-groq,gemini,openrouter}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - auditdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dbdata:
+  auditdata:

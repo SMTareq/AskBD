@@ -1,0 +1,14 @@
+{$DOMAIN} {
+	encode gzip
+
+	# Answers stream line by line, so do not buffer the response.
+	reverse_proxy backend:8000 {
+		flush_interval -1
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+	}
+}

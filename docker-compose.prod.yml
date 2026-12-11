@@ -1,0 +1,67 @@
+# Production-style stack: only Caddy is reachable from outside (ports 80 and 443).
+#
+#   DOMAIN=ask.example.com OWNER_PASSWORD=... READER_PASSWORD=... GROQ_API_KEY=... \
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# See docs/DEPLOY.md.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD:?set OWNER_PASSWORD}
+      READER_PASSWORD: ${READER_PASSWORD:?set READER_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d shop -h localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://app_reader:${READER_PASSWORD:?set READER_PASSWORD}@db:5432/shop
+      AUDIT_DB_PATH: /data/audit.sqlite
+      TRUST_PROXY: "true"
+      AUDIT_ENDPOINT_ENABLED: "false"
+      ASK_LIMIT_PER_HOUR: ${ASK_LIMIT_PER_HOUR:-20}
+      LLM_PROVIDERS: ${LLM_PROVIDERS:-groq,gemini,openrouter}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+    volumes:
+      - auditdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      - backend
+
+volumes:
+  dbdata:
+  auditdata:
+  caddydata:
+  caddyconfig:
