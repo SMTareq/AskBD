@@ -71,6 +71,9 @@ main { min-width: 0; display: flex; flex-direction: column; gap: 18px; padding-b
 .tab { border: 0; background: none; padding: 9px 12px; font-size: 14px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 .tabs .meta { margin-left: auto; align-self: center; font-size: 13px; color: var(--muted); padding-right: 6px; }
+.dlbtn { margin-left: auto; align-self: center; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 10px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.dlbtn:hover { border-color: var(--accent); color: var(--accent); }
+.dlbtn + .meta { margin-left: 10px; }
 
 .tablewrap { max-height: 340px; overflow: auto; }
 table.data { border-collapse: collapse; width: 100%; font-size: 14px; }
@@ -318,6 +321,31 @@ function howView(steps, run) {
   return box;
 }
 
+/* ---------- CSV download ---------- */
+function csvCell(value) {
+  if (value === null || value === undefined) return "";
+  let s = String(value);
+  // A text cell starting with = + - @ can run as a formula in Excel. Defuse it.
+  if (typeof value !== "number" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function fileName(question) {
+  const base = question.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 50);
+  return base || "result";
+}
+function downloadCsv(data, question) {
+  const lines = [data.columns.map(csvCell).join(",")];
+  data.rows.forEach((row) => lines.push(row.map(csvCell).join(",")));
+  // The BOM makes Excel read Bangla text correctly.
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: fileName(question) + ".csv" });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /* ---------- one answer card ---------- */
 function renderFinal(card, data, question) {
   card.replaceChildren();
@@ -340,12 +368,17 @@ function renderFinal(card, data, question) {
 
   const tabs = el("div", { class: "tabs", role: "tablist" });
   const view = el("div");
+  const dl = panes.some((p) => p.id === "table")
+    ? el("button", { class: "dlbtn", type: "button", text: "Download CSV", onclick: () => downloadCsv(data, question) })
+    : null;
   const show = (id) => {
     tabs.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.id === id)));
     view.replaceChildren(panes.find((p) => p.id === id).node);
+    if (dl) dl.hidden = id !== "table";
   };
   panes.forEach((p) => tabs.append(el("button", { class: "tab", role: "tab", "data-id": p.id, type: "button", onclick: () => show(p.id), text: p.label })));
   const meta = [data.provider, data.llm_calls ? `${data.llm_calls} model call${data.llm_calls === 1 ? "" : "s"}` : "", data.elapsed_ms ? `${(data.elapsed_ms / 1000).toFixed(1)} s` : ""].filter(Boolean).join(" · ");
+  if (dl) tabs.append(dl);
   tabs.append(el("span", { class: "meta", text: meta }));
   card.append(tabs, view);
   show(panes[0].id);
