@@ -74,6 +74,12 @@ main { min-width: 0; display: flex; flex-direction: column; gap: 18px; padding-b
 .dlbtn { margin-left: auto; align-self: center; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 10px; font-size: 13px; color: var(--ink); cursor: pointer; }
 .dlbtn:hover { border-color: var(--accent); color: var(--accent); }
 .dlbtn + .meta { margin-left: 10px; }
+.picker { padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--bg); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; }
+.picker[hidden] { display: none; }
+.picker label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.picker .lead { color: var(--muted); }
+.picker .go { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 5px 16px; font-weight: 600; cursor: pointer; margin-left: auto; }
+.picker .go:disabled { opacity: .5; cursor: default; }
 
 .tablewrap { max-height: 340px; overflow: auto; }
 table.data { border-collapse: collapse; width: 100%; font-size: 14px; }
@@ -333,9 +339,10 @@ function fileName(question) {
   const base = question.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 50);
   return base || "result";
 }
-function downloadCsv(data, question) {
-  const lines = [data.columns.map(csvCell).join(",")];
-  data.rows.forEach((row) => lines.push(row.map(csvCell).join(",")));
+function downloadCsv(data, question, keep) {
+  const idx = keep || data.columns.map((_, i) => i);
+  const lines = [idx.map((i) => csvCell(data.columns[i])).join(",")];
+  data.rows.forEach((row) => lines.push(idx.map((i) => csvCell(row[i])).join(",")));
   // The BOM makes Excel read Bangla text correctly.
   const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -344,6 +351,26 @@ function downloadCsv(data, question) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* The strip of column checkboxes shown when "Download CSV" is pressed. */
+function columnPicker(data, question) {
+  const boxes = data.columns.map((name, i) => {
+    const input = el("input", { type: "checkbox" });
+    input.checked = true;
+    return { i, input, label: el("label", {}, input, name) };
+  });
+  const go = el("button", {
+    class: "go", type: "button", text: "Download",
+    onclick: () => {
+      downloadCsv(data, question, boxes.filter((b) => b.input.checked).map((b) => b.i));
+      picker.hidden = true;
+    },
+  });
+  boxes.forEach((b) => b.input.addEventListener("change", () => { go.disabled = !boxes.some((x) => x.input.checked); }));
+  const picker = el("div", { class: "picker" }, el("span", { class: "lead", text: "Columns to include:" }), ...boxes.map((b) => b.label), go);
+  picker.hidden = true;
+  return picker;
 }
 
 /* ---------- one answer card ---------- */
@@ -368,19 +395,21 @@ function renderFinal(card, data, question) {
 
   const tabs = el("div", { class: "tabs", role: "tablist" });
   const view = el("div");
-  const dl = panes.some((p) => p.id === "table")
-    ? el("button", { class: "dlbtn", type: "button", text: "Download CSV", onclick: () => downloadCsv(data, question) })
+  const picker = panes.some((p) => p.id === "table") ? columnPicker(data, question) : null;
+  const dl = picker
+    ? el("button", { class: "dlbtn", type: "button", text: "Download CSV", onclick: () => { picker.hidden = !picker.hidden; } })
     : null;
   const show = (id) => {
     tabs.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.id === id)));
     view.replaceChildren(panes.find((p) => p.id === id).node);
     if (dl) dl.hidden = id !== "table";
+    if (picker) picker.hidden = true;
   };
   panes.forEach((p) => tabs.append(el("button", { class: "tab", role: "tab", "data-id": p.id, type: "button", onclick: () => show(p.id), text: p.label })));
   const meta = [data.provider, data.llm_calls ? `${data.llm_calls} model call${data.llm_calls === 1 ? "" : "s"}` : "", data.elapsed_ms ? `${(data.elapsed_ms / 1000).toFixed(1)} s` : ""].filter(Boolean).join(" · ");
   if (dl) tabs.append(dl);
   tabs.append(el("span", { class: "meta", text: meta }));
-  card.append(tabs, view);
+  card.append(tabs, ...(picker ? [picker] : []), view);
   show(panes[0].id);
 }
 
